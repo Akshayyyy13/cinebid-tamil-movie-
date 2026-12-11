@@ -193,21 +193,35 @@ function computePlayerStudioStats(player, scoringMode) {
 }
 
 function computeAwards(room) {
+  const requiredMovies = room.settings.rosterSize || MAX_MOVIES_PER_PLAYER;
   const players = Array.from(room.players.values());
   const standings = players
-    .map((p) => ({
-      playerId: p.id,
-      name: p.name,
-      color: p.color,
-      isBot: p.isBot,
-      budgetLeft: p.budget,
-      movies: p.movies,
-      stats: computePlayerStudioStats(p, room.settings.scoringMode),
-      votes: Object.values(room.votes).filter((targetId) => targetId === p.id).length
-    }))
-    .sort((a, b) => b.stats.totalScore - a.stats.totalScore);
+    .map((p) => {
+      const qualified = p.movies.length >= requiredMovies;
+      return {
+        playerId: p.id,
+        name: p.name,
+        color: p.color,
+        isBot: p.isBot,
+        budgetLeft: p.budget,
+        movies: p.movies,
+        qualified,
+        eliminated: !qualified,
+        missingMovies: Math.max(0, requiredMovies - p.movies.length),
+        stats: computePlayerStudioStats(p, room.settings.scoringMode),
+        votes: Object.values(room.votes).filter((targetId) => targetId === p.id).length
+      };
+    })
+    .sort((a, b) => {
+      if (a.qualified !== b.qualified) return a.qualified ? -1 : 1;
+      if (b.stats.totalScore !== a.stats.totalScore) return b.stats.totalScore - a.stats.totalScore;
+      return b.movies.length - a.movies.length;
+    });
 
-  // Compute fun superlatives across all sold lots
+  const qualifiedStandings = standings.filter((s) => s.qualified);
+  const eliminatedStandings = standings.filter((s) => s.eliminated);
+
+  // Compute fun superlatives across sold lots (prefer qualified players for studio awards)
   const allPurchases = [];
   players.forEach((p) => {
     p.movies.forEach((m) => {
@@ -217,12 +231,20 @@ function computeAwards(room) {
   });
 
   const awards = [];
-  if (standings.length > 0 && standings[0].movies.length > 0) {
+  if (qualifiedStandings.length > 0) {
+    const champ = qualifiedStandings[0];
     awards.push({
       icon: '🏆',
       title: room.settings.scoringMode === 'classic' ? 'Top Collector' : 'Best Studio Mogul',
-      winnerName: standings[0].name,
-      detail: `${standings[0].stats.totalScore} pts • ${standings[0].movies.length} films`
+      winnerName: champ.name,
+      detail: `${champ.stats.totalScore} pts • ${champ.movies.length}/${requiredMovies} films`
+    });
+  } else {
+    awards.push({
+      icon: '💀',
+      title: 'No Qualified Studio',
+      winnerName: 'All Eliminated',
+      detail: `No player drafted ${requiredMovies} movies`
     });
   }
 
@@ -244,9 +266,8 @@ function computeAwards(room) {
     });
   }
 
-  const withMovies = standings.filter((s) => s.movies.length > 0);
-  if (withMovies.length > 0) {
-    const criticFavorite = [...withMovies].sort((a, b) => b.stats.avgCritic - a.stats.avgCritic)[0];
+  if (qualifiedStandings.length > 0) {
+    const criticFavorite = [...qualifiedStandings].sort((a, b) => b.stats.avgCritic - a.stats.avgCritic)[0];
     awards.push({
       icon: '🎭',
       title: 'Auteur Darling',
@@ -255,7 +276,13 @@ function computeAwards(room) {
     });
   }
 
-  return { standings, awards };
+  return {
+    standings,
+    awards,
+    requiredMovies,
+    qualifiedCount: qualifiedStandings.length,
+    eliminatedCount: eliminatedStandings.length
+  };
 }
 
 function serializeRoom(room, viewerId = null) {
@@ -502,6 +529,14 @@ function finishAuction(room) {
   if (room.auction) {
     room.auction.lotStatus = 'finished';
   }
+  const reqCount = room.settings.rosterSize || MAX_MOVIES_PER_PLAYER;
+  const eliminatedNames = Array.from(room.players.values())
+    .filter((p) => p.movies.length < reqCount)
+    .map((p) => `${p.name} (${p.movies.length}/${reqCount})`);
+
+  if (eliminatedNames.length > 0) {
+    addSystemChat(room, `❌ Eliminated (< ${reqCount} movies): ${eliminatedNames.join(', ')}`);
+  }
   addSystemChat(room, '🏆 The auction has concluded! Welcome to Premiere Awards Night.');
   broadcastRoom(room, 'room_state', { auctionFinished: true });
 }
@@ -622,6 +657,10 @@ function runBotTick(room, now) {
   if (persona.style === 'blockbuster' && boxCr >= 200) targetWillingness *= 1.25;
 
   const maxSafe = getPlayerMaxBid(room, bot);
+  const lotsRemaining = Math.max(1, a.lotQueue.length - a.lotIndex);
+  if (lotsRemaining <= slotsLeft * 2 && maxSafe >= minNext) {
+    targetWillingness = Math.max(targetWillingness, avgBudgetPerSlot * 1.15);
+  }
   const ceiling = Math.min(maxSafe, Math.round(targetWillingness));
 
   if (minNext <= ceiling && crypto.randomInt(0, 100) < 78) {
@@ -1275,8 +1314,13 @@ const server = http.createServer(async (req, res) => {
         if (room.phase !== 'results') {
           return sendJson(res, 400, { error: 'Voting opens at Premiere Awards Night.' });
         }
-        if (!room.players.has(body.targetPlayerId)) {
+        const targetPlayer = room.players.get(body.targetPlayerId);
+        if (!targetPlayer) {
           return sendJson(res, 400, { error: 'Invalid player selection.' });
+        }
+        const reqCount = room.settings.rosterSize || MAX_MOVIES_PER_PLAYER;
+        if (targetPlayer.movies.length < reqCount) {
+          return sendJson(res, 400, { error: `${targetPlayer.name} was eliminated (< ${reqCount} movies).` });
         }
         room.votes[player.id] = body.targetPlayerId;
         broadcastRoom(room, 'room_state');

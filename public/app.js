@@ -502,7 +502,10 @@
     // My wallet & bid buttons
     if (me) {
       $('my-budget').textContent = formatRupees(me.budget);
-      $('my-slots').textContent = `${me.movies.length} / ${room.settings.rosterSize}`;
+      const needMore = Math.max(0, room.settings.rosterSize - me.movies.length);
+      $('my-slots').textContent = needMore === 0
+        ? `${me.movies.length} / ${room.settings.rosterSize} (Qualified ✓)`
+        : `${me.movies.length} / ${room.settings.rosterSize} (Need ${needMore} more)`;
       $('my-max-bid').textContent = formatRupees(me.maxSafeBid);
 
       const minNext = a.minNextBid;
@@ -557,9 +560,13 @@
       : '<div class="muted">Waiting for the opening bid…</div>';
 
     // Studios Sidebar
+    const lotsLeftInSlate = Math.max(0, a.totalLots - a.lotIndex);
     $('auction-studios').innerHTML = room.players
       .map((p) => {
         const isLeading = p.id === a.highestBidderId;
+        const needCount = Math.max(0, room.settings.rosterSize - p.movies.length);
+        const isQualified = needCount === 0;
+        const cannotQualify = needCount > 0 && (lotsLeftInSlate < needCount || p.budget < needCount);
         return `
           <div class="studio-card ${isLeading ? 'leading' : ''} ${p.passedCurrentLot ? 'passed' : ''}">
             <div class="studio-head">
@@ -567,13 +574,15 @@
                 <span class="avatar-dot" style="background:${escapeHtml(p.color)}"></span>
                 <span>${escapeHtml(p.name)}</span>
                 ${p.isBot ? '<span class="tag bot">BOT</span>' : ''}
+                ${isQualified ? '<span class="tag emerald">QUALIFIED</span>' : ''}
+                ${cannotQualify ? '<span class="tag crimson">ELIMINATED</span>' : ''}
                 ${isLeading ? '<span class="tag gold">LEADING</span>' : ''}
                 ${p.passedCurrentLot && !isLeading ? '<span class="tag">PASSED</span>' : ''}
               </div>
               <div class="studio-budget">${formatRupees(p.budget)}</div>
             </div>
             <div class="studio-meta">
-              <span>${p.movies.length} / ${room.settings.rosterSize} films</span>
+              <span>${p.movies.length} / ${room.settings.rosterSize} films ${isQualified ? '✓' : `(need ${needCount})`}</span>
               <span>Max safe: ${formatRupees(p.maxSafeBid)}</span>
             </div>
             <div class="studio-movies">
@@ -594,13 +603,14 @@
     if (!res) return;
     const isHost = room.hostId === appState.playerId;
     const top = res.standings[0];
+    const hasQualifiedWinner = top && !top.eliminated;
 
-    $('winner-headline').textContent = top
+    $('winner-headline').textContent = hasQualifiedWinner
       ? `🏆 ${top.name} Wins Premiere Night!`
-      : '🏆 Auction Complete!';
-    $('winner-subline').textContent = top
-      ? `${top.stats.totalScore} Studio Points • ${top.movies.length} Films • ₹${Number(top.stats.totalBoxOfficeCr ?? top.stats.totalBoxOfficeM ?? 0).toLocaleString('en-IN')} Cr Box Office`
-      : '';
+      : '💀 No Qualified Winner — Everyone Eliminated!';
+    $('winner-subline').textContent = hasQualifiedWinner
+      ? `${top.stats.totalScore} Studio Points • ${top.movies.length}/${res.requiredMovies || 5} Films • ₹${Number(top.stats.totalBoxOfficeCr ?? top.stats.totalBoxOfficeM ?? 0).toLocaleString('en-IN')} Cr Box Office`
+      : `Each player needed ${res.requiredMovies || 5} movies to qualify.`;
     $('play-again-btn').classList.toggle('hidden', !isHost);
 
     $('awards-grid').innerHTML = res.awards
@@ -620,16 +630,22 @@
     $('standings-grid').innerHTML = res.standings
       .map((s, idx) => {
         const votedForThis = myVote === s.playerId;
+        const req = res.requiredMovies || 5;
         return `
-          <div class="standing-card ${idx === 0 ? 'rank-1' : ''}">
+          <div class="standing-card ${idx === 0 && !s.eliminated ? 'rank-1' : ''} ${s.eliminated ? 'eliminated' : ''}">
             <div class="standing-header">
               <div class="studio-name">
-                <span class="tag gold">#${idx + 1}</span>
+                ${s.eliminated
+                  ? `<span class="tag crimson">ELIMINATED</span>`
+                  : `<span class="tag gold">#${idx + 1}</span>`}
                 <span class="avatar-dot" style="background:${escapeHtml(s.color)}"></span>
                 <strong>${escapeHtml(s.name)}</strong>
+                ${s.qualified ? `<span class="tag emerald">QUALIFIED (${s.movies.length}/${req})</span>` : ''}
               </div>
-              <div class="standing-score">${s.stats.totalScore} pts</div>
+              <div class="standing-score">${s.eliminated ? 'OUT' : `${s.stats.totalScore} pts`}</div>
             </div>
+
+            ${s.eliminated ? `<div class="eliminated-banner">❌ Eliminated — drafted ${s.movies.length}/${req} movies (minimum ${req} required)</div>` : ''}
 
             <div class="standing-stats-row">
               <span>Spent: <strong>${formatRupees(s.stats.totalSpent)}</strong></span>
@@ -653,8 +669,10 @@
                 : '<div class="muted">No films acquired</div>'}
             </div>
 
-            <button class="btn-secondary btn-sm vote-btn" data-player-id="${escapeHtml(s.playerId)}">
-              ${votedForThis ? '❤️ Voted Friends’ Choice' : '👍 Vote Friends’ Choice'} (${s.votes})
+            <button class="btn-secondary btn-sm vote-btn" data-player-id="${escapeHtml(s.playerId)}" ${s.eliminated ? 'disabled' : ''}>
+              ${s.eliminated
+                ? 'Eliminated — Not Eligible'
+                : (votedForThis ? `❤️ Voted Friends’ Choice (${s.votes})` : `👍 Vote Friends’ Choice (${s.votes})`)}
             </button>
           </div>
         `;
