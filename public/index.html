@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineBid — Live Movie Auction With Friends</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+  <div id="reaction-stage" class="reaction-stage" aria-hidden="true"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brand-home">
+        <span class="brand-reel">🎬</span>
+        <div>
+          <div class="brand-title">CINEBID</div>
+          <div class="brand-sub">Live Movie Auction</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="room-badge" class="room-badge hidden">
+          <span class="room-label">ROOM</span>
+          <strong id="header-room-code">------</strong>
+          <button id="copy-invite-btn" class="btn-chip" title="Copy Invite Link">Copy Link</button>
+        </div>
+
+        <button id="sound-toggle-btn" class="btn-icon" title="Toggle Sound Effects">
+          🔊 <span class="hide-sm">Sound On</span>
+        </button>
+
+        <button id="leave-room-btn" class="btn-ghost hidden">Leave</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-shell">
+    <!-- VIEW 1: LANDING -->
+    <section id="view-landing" class="view">
+      <div class="landing-grid">
+        <div class="landing-hero">
+          <div class="eyebrow">KOLLYWOOD PREMIERE NIGHT</div>
+          <h1>Outbid Your Friends. Build the Ultimate Tamil Film Studio.</h1>
+          <p class="hero-copy">
+            Step onto the Tamil cinema auction floor. Draft Mass blockbusters, LCU thrillers,
+            90s Mani Ratnam classics, 2000s nostalgia hits, and comedy legends—or bring your own custom movie set &amp; amounts.
+          </p>
+
+          <div class="feature-pills">
+            <div class="feature-pill">
+              <span>⚡</span>
+              <div>
+                <strong>Real-Time Bidding</strong>
+                <small>Live countdowns &amp; anti-snipe resets</small>
+              </div>
+            </div>
+            <div class="feature-pill">
+              <span>🎞️</span>
+              <div>
+                <strong>112 Tamil Movies</strong>
+                <small>16 categories: Crime, Horror, Family, Feel Good, Love &amp; more</small>
+              </div>
+            </div>
+            <div class="feature-pill">
+              <span>🏆</span>
+              <div>
+                <strong>Awards Night Finale</strong>
+                <small>Box office, critic scores &amp; friend votes</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-card card">
+          <div class="tab-bar">
+            <button id="tab-create" class="tab-btn active">Host a Room</button>
+            <button id="tab-join" class="tab-btn">Join with Code</button>
+          </div>
+
+          <form id="create-form" class="stack-form">
+            <label class="field">
+              <span>Your Studio / Player Name</span>
+              <input id="create-name" type="text" maxlength="24" placeholder="e.g., Alex Pictures" required />
+            </label>
+            <button type="submit" class="btn-primary btn-lg">
+              🎬 Open Screening Room
+            </button>
+            <p class="form-hint">You’ll get a 6-letter room code & link to share with friends—or add AI rivals to play solo!</p>
+          </form>
+
+          <form id="join-form" class="stack-form hidden">
+            <label class="field">
+              <span>Room Code</span>
+              <input id="join-code" type="text" maxlength="6" placeholder="e.g., CINE42" class="uppercase-input" required />
+            </label>
+            <label class="field">
+              <span>Your Studio / Player Name</span>
+              <input id="join-name" type="text" maxlength="24" placeholder="e.g., Maya Films" required />
+            </label>
+            <button type="submit" class="btn-primary btn-lg">
+              🍿 Enter Screening Room
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LOBBY (GREEN ROOM) -->
+    <section id="view-lobby" class="view hidden">
+      <div class="lobby-banner card">
+        <div>
+          <div class="eyebrow">THE GREEN ROOM</div>
+          <h2>Invite Your Friends to the Floor</h2>
+          <p class="muted">Share the room code or invite link. Anyone opening the link joins this exact auction live.</p>
+        </div>
+        <div class="invite-box">
+          <div class="invite-code-wrap">
+            <span class="invite-caption">ROOM CODE</span>
+            <strong id="lobby-room-code">------</strong>
+          </div>
+          <button id="lobby-copy-btn" class="btn-primary">📋 Copy Invite Link</button>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- Players column -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Seated Studios (<span id="lobby-player-count">0</span>/8)</h3>
+            <button id="add-bot-btn" class="btn-secondary btn-sm hidden">+ Add AI Rival</button>
+          </div>
+          <div id="lobby-players" class="players-list"></div>
+          <div id="lobby-min-warning" class="notice-banner hidden">
+            Invite at least 1 friend—or click <strong>+ Add AI Rival</strong> to test and play right away!
+          </div>
+        </div>
+
+        <!-- Settings column -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Auction Rules</h3>
+            <span id="host-only-badge" class="badge-gold">Host Controls</span>
+          </div>
+
+          <div class="settings-grid">
+            <div class="field">
+              <span>Starting Budget (₹)</span>
+              <div class="budget-input-row">
+                <input id="set-budget" type="number" min="10" max="10000000" value="150" />
+                <div class="preset-chips" id="budget-presets">
+                  <button type="button" class="btn-chip budget-preset-btn" data-val="100">₹100</button>
+                  <button type="button" class="btn-chip budget-preset-btn" data-val="250">₹250</button>
+                  <button type="button" class="btn-chip budget-preset-btn" data-val="500">₹500</button>
+                  <button type="button" class="btn-chip budget-preset-btn" data-val="1000">₹1,000</button>
+                </div>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>Rupee Unit Display</span>
+              <select id="set-currency-unit">
+                <option value="">₹ (Rupees)</option>
+                <option value=" L">₹ L (Lakhs)</option>
+                <option value=" Cr">₹ Cr (Crores)</option>
+              </select>
+            </label>
+
+            <div class="field">
+              <span>Movies per Player</span>
+              <div class="locked-setting-pill">🎬 5 Movies Only (Fixed)</div>
+            </div>
+
+            <label class="field">
+              <span>Movie Source</span>
+              <select id="set-slate-mode">
+                <option value="pack">Tamil Cinema Categories</option>
+                <option value="custom_only">My Movie Set Only</option>
+                <option value="mixed">My Movies + Tamil Categories</option>
+              </select>
+            </label>
+
+            <div class="field field-full" id="field-pack">
+              <span>Tamil Categories (Pick 1 or Mix Multiple)</span>
+              <div id="pack-chips-grid" class="pack-chips-grid"></div>
+            </div>
+
+            <label class="field">
+              <span>Bid Countdown</span>
+              <select id="set-timer">
+                <option value="12">12 Seconds (Blitz)</option>
+                <option value="20" selected>20 Seconds (Standard)</option>
+                <option value="30">30 Seconds (Relaxed)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Scoring Mode</span>
+              <select id="set-scoring">
+                <option value="fantasy">Fantasy Studio (Critics + Box Office + Genre)</option>
+                <option value="classic">Classic Bragging Rights (Friend Votes)</option>
+              </select>
+            </label>
+
+            <label class="field" id="field-lots">
+              <span>Auction Lots in Slate</span>
+              <select id="set-lots">
+                <option value="12">12 Lots</option>
+                <option value="18" selected>18 Lots</option>
+                <option value="24">24 Lots</option>
+                <option value="32">32 Lots</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Lot Order</span>
+              <select id="set-shuffle">
+                <option value="true">Shuffled</option>
+                <option value="false">Keep List Order</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="set-reveal-live" type="checkbox" />
+            <span>Show Critic &amp; Box Office stats during bidding (otherwise revealed when sold)</span>
+          </label>
+
+          <div id="custom-movie-panel" class="custom-movie-panel hidden">
+            <div class="card-head" style="margin-bottom:8px;">
+              <h4>🎞️ Your Movie Set &amp; Opening Amounts (<span id="cm-count">0</span>)</h4>
+              <div class="cm-header-actions">
+                <button id="cm-toggle-browse-btn" type="button" class="btn-chip">🎬 Pick Tamil Movies</button>
+                <button id="cm-toggle-bulk-btn" type="button" class="btn-chip">📋 Bulk Paste</button>
+                <button id="cm-clear-btn" type="button" class="btn-ghost btn-sm">Clear All</button>
+              </div>
+            </div>
+
+            <div class="custom-movie-row">
+              <input id="cm-title" type="text" maxlength="60" placeholder="Tamil movie (e.g., Ghilli)" />
+              <input id="cm-price" type="number" min="0" max="10000000" value="" title="Optional Opening Bid (₹), leave empty for Open Bid" placeholder="Open ₹1+" />
+              <input id="cm-year" type="number" min="1920" max="2030" value="2024" title="Release Year" />
+              <button id="cm-add-btn" type="button" class="btn-secondary btn-sm">+ Add</button>
+            </div>
+
+            <div id="cm-browse-box" class="cm-bulk-box hidden">
+              <div class="cm-browse-controls">
+                <select id="cm-browse-category"></select>
+                <input id="cm-browse-search" type="text" placeholder="Search title or director…" />
+              </div>
+              <div id="cm-browse-results" class="cm-browse-results"></div>
+            </div>
+
+            <div id="cm-bulk-box" class="cm-bulk-box hidden">
+              <textarea id="cm-bulk-text" rows="4" placeholder="Paste Tamil movies with your opening ₹ amount (one per line):&#10;Vikram - 30&#10;Baasha - 25&#10;Ghilli, 20&#10;Panchathanthiram | 18"></textarea>
+              <div class="cm-bulk-footer">
+                <label class="cm-default-wrap">
+                  <span>Default ₹ if omitted:</span>
+                  <input id="cm-bulk-default" type="number" min="0" max="10000000" value="" placeholder="Open" />
+                </label>
+                <button id="cm-bulk-import-btn" type="button" class="btn-primary btn-sm">Import Movie Set</button>
+              </div>
+            </div>
+
+            <div id="cm-list" class="cm-editable-list"></div>
+          </div>
+
+          <div class="lobby-cta-row">
+            <button id="start-auction-btn" class="btn-primary btn-lg hidden">
+              🔨 Start Live Auction
+            </button>
+            <div id="waiting-host-msg" class="waiting-pill hidden">
+              Waiting for the host to start the auction…
+            </div>
+          </div>
+        </div>
+
+        <!-- Lobby chat column -->
+        <div class="card chat-card">
+          <div class="card-head">
+            <h3>Green Room Chat</h3>
+          </div>
+          <div id="lobby-chat-log" class="chat-log"></div>
+          <form id="lobby-chat-form" class="chat-form">
+            <input id="lobby-chat-input" type="text" maxlength="160" placeholder="Talk smack before bidding starts…" />
+            <button type="submit" class="btn-secondary btn-sm">Send</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LIVE AUCTION STAGE -->
+    <section id="view-auction" class="view hidden">
+      <div class="auction-topbar card">
+        <div class="lot-progress">
+          <span class="badge-gold" id="lot-counter">LOT 1 / 18</span>
+          <div class="up-next-wrap">
+            <span class="muted">Up Next:</span>
+            <span id="up-next-list" class="up-next-items"></span>
+          </div>
+        </div>
+        <div id="host-live-controls" class="host-live-controls hidden">
+          <div id="host-price-adjust" class="host-price-adjust">
+            <input id="live-base-price" type="number" min="0" max="10000000" placeholder="Optional ₹" title="Adjust Opening Amount (₹, 0 = Open)" />
+            <button id="btn-set-live-price" class="btn-secondary btn-sm">Set ₹</button>
+          </div>
+          <button id="btn-pause-toggle" class="btn-secondary btn-sm">⏸ Pause</button>
+          <button id="btn-skip-lot" class="btn-secondary btn-sm">⏭ Hammer Now</button>
+        </div>
+      </div>
+
+      <div class="auction-layout">
+        <!-- Main Stage -->
+        <div class="stage-column">
+          <div class="spotlight-card card">
+            <div id="gavel-overlay" class="gavel-overlay hidden">
+              <div class="gavel-stamp" id="gavel-stamp-text">SOLD!</div>
+              <div class="gavel-sub" id="gavel-sub-text"></div>
+            </div>
+
+            <div class="spotlight-grid">
+              <!-- Movie Poster Picture (Real poster with stylized theatrical fallback) -->
+              <div id="movie-poster" class="movie-poster">
+                <div class="poster-art" id="poster-art"></div>
+                <img id="poster-img" class="poster-img hidden" alt="Movie Poster" />
+                <div class="poster-overlay">
+                  <div class="poster-year" id="poster-year">2014</div>
+                  <div class="poster-title" id="poster-title">Vikram</div>
+                  <div class="poster-director" id="poster-director">Dir. Lokesh Kanagaraj</div>
+                </div>
+              </div>
+
+              <!-- Details & Timer -->
+              <div class="lot-details">
+                <div class="genre-row" id="lot-genres"></div>
+                <h2 id="lot-title" class="lot-title">Movie Title</h2>
+                <p id="lot-tagline" class="lot-tagline">"Tagline"</p>
+
+                <div class="lot-meta-pills">
+                  <span class="meta-pill">⏱ <strong id="lot-runtime">120m</strong></span>
+                  <span class="meta-pill">🎬 <strong id="lot-director">Director</strong></span>
+                  <span class="meta-pill">🎟 Opening: <strong id="lot-base-price">Open (₹1+)</strong></span>
+                </div>
+
+                <div id="lot-revealed-stats" class="revealed-stats hidden">
+                  <div class="stat-box">
+                    <span>Critic Score</span>
+                    <strong id="lot-critic">--</strong>
+                  </div>
+                  <div class="stat-box">
+                    <span>Box Office</span>
+                    <strong id="lot-boxoffice">--</strong>
+                  </div>
+                </div>
+
+                <!-- Timer + Highest Bid -->
+                <div class="ticker-panel">
+                  <div class="ticker-bid">
+                    <span class="ticker-label" id="bid-status-label">OPEN BIDDING</span>
+                    <div class="ticker-amount" id="current-bid-amount">Any ₹1+</div>
+                    <div class="ticker-leader" id="current-bid-leader">No bids yet</div>
+                  </div>
+
+                  <div class="ticker-clock">
+                    <div class="clock-header">
+                      <span id="urgency-label">ON THE BLOCK</span>
+                      <strong id="timer-seconds">20.0s</strong>
+                    </div>
+                    <div class="timer-track">
+                      <div id="timer-bar" class="timer-bar"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Bidding Controls -->
+                <div class="bid-controls">
+                  <div class="my-wallet-bar">
+                    <span>Your Budget: <strong id="my-budget">₹150</strong></span>
+                    <span>Studio Slots: <strong id="my-slots">0 / 5</strong></span>
+                    <span>Max Safe Bid: <strong id="my-max-bid">₹146</strong></span>
+                  </div>
+
+                  <div class="quick-bids">
+                    <button id="bid-min-btn" class="btn-bid-primary">Bid ₹12</button>
+                    <button id="bid-plus2-btn" class="btn-bid-step">+₹2</button>
+                    <button id="bid-plus5-btn" class="btn-bid-step">+₹5</button>
+                    <button id="bid-plus10-btn" class="btn-bid-step">+₹10</button>
+                  </div>
+
+                  <div class="custom-bid-row">
+                    <div class="custom-input-wrap">
+                      <span class="currency-prefix">₹</span>
+                      <input id="custom-bid-input" type="number" min="1" step="1" placeholder="Custom" />
+                    </div>
+                    <button id="custom-bid-btn" class="btn-secondary">Place Bid</button>
+                    <button id="pass-lot-btn" class="btn-ghost-danger">Pass Lot</button>
+                  </div>
+                </div>
+
+                <!-- Reactions -->
+                <div class="reaction-bar">
+                  <span class="muted">React:</span>
+                  <button class="react-btn" data-emoji="🎬">🎬</button>
+                  <button class="react-btn" data-emoji="🔥">🔥</button>
+                  <button class="react-btn" data-emoji="💸">💸</button>
+                  <button class="react-btn" data-emoji="🍿">🍿</button>
+                  <button class="react-btn" data-emoji="😱">😱</button>
+                  <button class="react-btn" data-emoji="🏆">🏆</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bid History Strip -->
+          <div class="card bid-history-card">
+            <div class="card-head">
+              <h3>Gavel Ticker</h3>
+              <span class="muted" id="bid-count-label">0 bids on this lot</span>
+            </div>
+            <div id="bid-history-list" class="bid-history-list">
+              <div class="muted">Waiting for the opening bid…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Studios & Chat -->
+        <aside class="sidebar-column">
+          <div class="card">
+            <div class="card-head">
+              <h3>Friend Studios</h3>
+            </div>
+            <div id="auction-studios" class="studios-list"></div>
+          </div>
+
+          <div class="card chat-card">
+            <div class="card-head">
+              <h3>Floor Chat</h3>
+            </div>
+            <div id="auction-chat-log" class="chat-log compact"></div>
+            <form id="auction-chat-form" class="chat-form">
+              <input id="auction-chat-input" type="text" maxlength="160" placeholder="Bluff or react…" />
+              <button type="submit" class="btn-secondary btn-sm">Send</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 4: RESULTS (PREMIERE AWARDS NIGHT) -->
+    <section id="view-results" class="view hidden">
+      <div class="results-hero card">
+        <div class="eyebrow">PREMIERE AWARDS NIGHT</div>
+        <h2 id="winner-headline">🏆 Studio Crowned!</h2>
+        <p id="winner-subline" class="muted"></p>
+        <div class="results-actions">
+          <button id="play-again-btn" class="btn-primary hidden">🔄 New Auction (Same Room)</button>
+        </div>
+      </div>
+
+      <div id="awards-grid" class="awards-grid"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Final Studio Standings &amp; Lineups</h3>
+          <span class="muted">Vote for your Friends’ Choice Award below!</span>
+        </div>
+        <div id="standings-grid" class="standings-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

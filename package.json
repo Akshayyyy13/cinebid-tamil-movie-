@@ -1,0 +1,12 @@
+{
+  "name": "cinebid-movie-auction",
+  "version": "1.0.0",
+  "description": "Real-time multiplayer Movie Auction web app to play with friends.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

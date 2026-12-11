@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: cinebid-tamil-movie-auction
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
