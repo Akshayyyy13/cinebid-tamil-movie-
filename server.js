@@ -407,7 +407,7 @@ function buildLotQueue(room) {
 
   const minRequired = Math.max(1, room.settings.rosterSize * room.players.size + 4);
   const desiredLots = clamp(
-    Math.max(room.settings.totalLots || 20, minRequired),
+    Math.max(room.settings.totalLots || 60, minRequired),
     1,
     combined.length
   );
@@ -797,7 +797,7 @@ const server = http.createServer(async (req, res) => {
             shuffleLots: true,
             scoringMode: 'fantasy', // 'fantasy' | 'classic'
             revealStatsLive: false,
-            totalLots: 18,
+            totalLots: 60,
             currencyUnit: '' // '' (₹), ' L' (₹ L), ' Cr' (₹ Cr)
           },
           customMovies: [],
@@ -989,7 +989,7 @@ const server = http.createServer(async (req, res) => {
           room.settings.revealStatsLive = Boolean(body.revealStatsLive);
         }
         if (body.totalLots !== undefined) {
-          room.settings.totalLots = clamp(Number(body.totalLots) || 18, 1, 100);
+          room.settings.totalLots = clamp(Number(body.totalLots) || 60, 1, 200);
         }
 
         broadcastRoom(room, 'room_state');
